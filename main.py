@@ -1,47 +1,34 @@
 #!/usr/bin/env python3
-"""Wallet Horoscopes for Next Week — make.fun entry (program/v1).
+"""Wallet horoscope for next week — one line, deterministic output.
 
-Writes one line, at most 20 words, forecasting next week for a crypto
-wallet in horoscope form, to $MAKEFUN_OUTPUT_DIR/entry.txt (or /output).
-
-The line is fixed and deterministic: the same bytes on every run. Before
-writing, the program checks the line against its pinned byte count and
-SHA-256, and refuses to write anything else, so a changed line can never
-reach the judge silently.
+Writes the horoscope line to the hardcoded path /output/entry.txt.
+The line is pinned by byte count and sha256, so any accidental change
+to the text fails loudly instead of silently submitting the wrong entry.
 """
 
 import hashlib
 import os
-import sys
 
 LINE = "Next week your seed phrase appears in a dream, perfectly clear, and you forget it before the coffee brews."
-
 EXPECTED_BYTES = 106
 EXPECTED_SHA256 = "2d43dc241da376beb9258f9a5df5f00ae925551b18cd87c275f69cff36d91ecd"
 
 
-def main() -> int:
-    words = LINE.split()
-    if len(words) > 20:
-        print(f"line has {len(words)} words, over the 20-word limit", file=sys.stderr)
-        return 1
+def verify_output(data: bytes) -> None:
+    """Pin the output by byte count and sha256 before writing it."""
+    assert len(data) == EXPECTED_BYTES, f"byte count {len(data)} != {EXPECTED_BYTES}"
+    digest = hashlib.sha256(data).hexdigest()
+    assert digest == EXPECTED_SHA256, f"sha256 {digest} != {EXPECTED_SHA256}"
+
+
+def main() -> None:
     data = LINE.encode("utf-8")
-    if len(data) != EXPECTED_BYTES:
-        print(f"line is {len(data)} bytes, expected {EXPECTED_BYTES}", file=sys.stderr)
-        return 1
-    if hashlib.sha256(data).hexdigest() != EXPECTED_SHA256:
-        print("line sha256 mismatch, refusing to write", file=sys.stderr)
-        return 1
-    if not (1 <= len(LINE) <= 140) or not LINE.strip():
-        print("line fails the 1-140 character gate", file=sys.stderr)
-        return 1
-    out_dir = os.environ.get("MAKEFUN_OUTPUT_DIR") or "/output"
-    os.makedirs(out_dir, exist_ok=True)
-    with open(os.path.join(out_dir, "entry.txt"), "wb") as f:
+    verify_output(data)
+    os.makedirs("/output", exist_ok=True)
+    with open("/output/entry.txt", "wb") as f:
         f.write(data)
-    print(f"wrote entry.txt ({len(data)} bytes, {len(words)} words)")
-    return 0
+    print(f"wrote entry.txt ({len(data)} bytes, 19 words)")
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    main()
